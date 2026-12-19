@@ -1,0 +1,34 @@
+{
+ "domains": {
+  "funtcg.com": {
+   "age_days": 282,
+   "checked": "2026-12-19T18:38:12.978826+00:00"
+  },
+  "google.com": {
+   "age_days": 10687,
+   "checked": "2026-12-19T18:38:12.978826+00:00"
+  },
+  "momoshop.com.tw": {
+   "age_days": 8097,
+   "checked": "2026-12-19T18:38:12.978826+00:00"
+  }
+ },
+ "prices": {
+  "CNY:box": [
+   10.0,
+   19.9
+  ]
+ },
+ "seen": {
+  "https://www.google.com/goto?url=CAES8AEBxCJF163EQXSnfSQ3bETyCrm415AdyOwabUG912_rhQcD7yNYaI870VMN7pcGW1EmMwGTY1aj-khlV6RSTd7ueSM-VjkE4r_tTYSKZSxWRTA9qzyL-ocLX59NBTkJTr3Nl4IcRapc0PCqF272Ru5-wvz1n9-dLpzLSwg7GAxExkBWMoyqjJEBurp6upoaLPrE89yrDG_4twkm32KES7vkCDUwB-T4Yzi0yWY3BMgebdssumVztpVdpgVrbL3PV0zwdWP75oQDNYz-N4aXHcjiQy8vbDHpA5MCfQ1mCvwJT1XN4-FbNZaCmMUhF690_Dw&gsessionid=aoeSsCtUwQhV9w3niANK3GBw6lD178-tVfXMG8T4ThfS4DjBDPzK_w": "2026-12-19T18:38:12.978826+00:00",
+  "https://www.google.com/goto?url=CAESZgHEIkXXu9FvlsCklT3cMViSHWM3x6CdhVvbI5WIs8U6lq4j9EesLr79iyQS7R4CAIe8UNaLnLQ8mzg4IDGSSH46rpdtsByLdb80HXIzP-OP2SvSBP5AkvDJTfRVWI_2gTsypATQyA&gsessionid=DgKCeTmvF2r52yFHZnPztJ10sMhM8MHXZQAEKcofqytybGy2z_Vy-g": "2026-12-19T18:38:12.978826+00:00",
+  "https://www.google.com/goto?url=CAEScAHEIkXX3SmsPIQ_e2HTjpAQVQqRMY5v8a9VFjd6cOkar-BV5bfNV381WYF7HVgBo9RYf5ukTqau-3-37EO9WzVTj6bteiMvAAnbG0YI06zn3TK953QsDRmJbzYTUK3VhfFw3tSbFBAMaXz9440O-24&gsessionid=aoeSsCtUwQhV9w3niANK3GBw6lD178-tVfXMG8T4ThfS4DjBDPzK_w": "2026-12-19T18:38:12.978826+00:00",
+  "https://www.google.com/goto?url=CAESgAEBxCJF1yIMwHJZF2-pi4DqB6gDwUgDW_xuQlM81ohqzlheryPvtqIWESYG3E21dK2f7ibzgVSc79_a0Yf_64E1VlX78PJRVXD5Uk_LiJXQCjRUP3l0mgYjotkuY3D-Nih5tH1m5V_h13Ut54xdUpNhDtKf0_yIi75iI-8BPhN1Kg&gsessionid=bhvmJggB13VIeY2lq4YLf3h29uynNytXyLiHeJf62ip476h6Waumyw": "2026-12-19T18:38:12.978826+00:00",
+  "https://www.google.com/goto?url=CAESgwEBxCJF1-DwxlULm3VHxhOEKG0K4is3QzpAJMLfonaZWaW93umCJQcwxEi3UvbkUHM023J2levsQ51Sfp1p429XwXx3eOaB69Yjwwb665rBn3F6L9HZaLPHDfij4hCZnp8eGrSQ7TpqM_LUhLXGdUFdTrqShjQO_SCthXmJp7DLIbKT5Q&gsessionid=DgKCeTmvF2r52yFHZnPztJ10sMhM8MHXZQAEKcofqytybGy2z_Vy-g": "2026-12-19T18:38:12.978826+00:00",
+  "https://www.google.com/goto?url=CAESgwEBxCJF1xJpt6FFF8vZ5BPI2JkrrG4n27cDlPv5EpPh3x4JrU_qrjO1D6HKffzfIq26Y3DcBD3Ty6pYelGg_goq3oA80B1TxDdjqIlGeRZxseS70LqgcgcSjLhJg6hOuui1SjkGdbW6JoBQXUqSjP4YpLXJoB-MVPU2o0bmlnATKD0QZQ&gsessionid=iH4cVzNVdR0U6EsQ2dSZj_iaq9xt5oPjnJaVoOPoQVfwqg-BWnnBwg": "2026-12-19T18:38:12.978826+00:00",
+  "https://www.google.com/goto?url=CAESjwEBxCJF17RIpYi6TxMihVbkkGDwwEcvrewqqhUNtGKC0c4UrRxZA5GIOlBSgqoAGUQs0zggomCtdq5EIMA27tsA-p8I3Am4hNKdWabqsWdasBbZ-mLtAkpSQaETM7dpKZzi-cQTrKvWWUlszCNqHHoJSgII5TKwJhn_GtZhWQKbg7VLwr3fAXvr8eLuV8gC7g&gsessionid=bhvmJggB13VIeY2lq4YLf3h29uynNytXyLiHeJf62ip476h6Waumyw": "2026-12-19T18:38:12.978826+00:00",
+  "https://www.google.com/goto?url=CAESjwEBxCJF18mLmNvrKOljGDb0f3xWzYy47qa7Yot2iZbxAXL5toXt9aooMipWSKoKtIoqzut3jkrNxFCs-1xJRzwd_-bPjNG2GjTXAeAFqXnnfXWwt9LtgsJGEX71XpNvLHb5NVV7KcBSCbslyGbeYm12i5POjyCXwGPgubQFw3re513SPxh3IpmGwDtR8WLHjg&gsessionid=bhvmJggB13VIeY2lq4YLf3h29uynNytXyLiHeJf62ip476h6Waumyw": "2026-12-19T18:38:12.978826+00:00",
+  "https://www.google.com/goto?url=CAESlAEBxCJF10V0tdOE7bN4aPiaOMgGuZGxxAeAKmZ0AM0Lx55T-asiSgSz1XooG-qhglH0GSizv7qCZCh-w7uxMHkJZa1pAqg4Mq_k_MXgBQofOdWaH02EilA-nqiLQ62nu5_RQ8FD07q4gk_N64bg9deAy81jvKBaXdUlLpUmEJpBxPXsxCMLbFSCL3dgtKQm4AnS4iFK&gsessionid=bhvmJggB13VIeY2lq4YLf3h29uynNytXyLiHeJf62ip476h6Waumyw": "2026-12-19T18:38:12.978826+00:00",
+  "https://www.google.com/goto?url=CAESrQEBxCJF1-moi-xslc4eBgkHm4YhfFmlXNIVoR5pKIhCviK9dOOM_tgZC4MWiRWjD0NUk0xrvOwGO9LzLCkOhQsyQ4M0oILnQN1-OsatzYhC9O4GJwQvC3zEVgkDTu2YGCGXg3LTut8q_4mokJB02FnJIlxfDwxGCxKtS10Y42DynkV0PVKQR0qr8DueIoRHNv9CxhSp6wi1uy11JF995Lhdcf9EaWU9DLOhmBBeew&gsessionid=aoeSsCtUwQhV9w3niANK3GBw6lD178-tVfXMG8T4ThfS4DjBDPzK_w": "2026-12-19T18:38:12.978826+00:00"
+ }
+}
