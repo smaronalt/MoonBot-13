@@ -27,10 +27,25 @@
    38.0,
    39.0,
    39.99,
-   46.99
+   46.99,
+   39.99,
+   218.0
   ],
-  "USD:case": []
+  "USD:case": [],
+  "USD:pack": [
+   14.26
+  ]
  },
- "rejected": {},
- "seen": {}
+ "rejected": {
+  "https://collectablecartel.com.au/products/my-little-pony-moon-edition-wave-13-booster-box-chinese": "2026-12-19T20:22:06.517015+00:00",
+  "https://www.mercari.com/us/shop/mlp-moon-13": "2026-12-19T20:22:06.517015+00:00",
+  "https://www.mercari.com/us/shop/moon-13-mlp": "2026-12-19T20:22:06.517015+00:00"
+ },
+ "seen": {
+  "https://funtcg.com/products/pre-order-mlp-moon-13-kayou-my-little-pony-friendship-forever-cards-moon-edition-wave-13-moon-13-chinese-version?variant=67759980020076": "2026-12-19T20:22:06.517015+00:00",
+  "https://www.aliexpress.com/item/1005013451785765.html": "2026-12-19T20:22:06.517015+00:00",
+  "https://www.ebay.com/itm/377600794429": "2026-12-19T20:22:06.517015+00:00",
+  "https://www.ebay.com/itm/407324027154": "2026-12-19T20:22:06.517015+00:00",
+  "https://www.ebay.com/itm/920197182614": "2026-12-19T20:22:06.517015+00:00"
+ }
 }
