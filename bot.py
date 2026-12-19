@@ -21,6 +21,7 @@ from datetime import datetime, timedelta, timezone
 from urllib.parse import parse_qsl, quote_plus, urlencode, urlparse, urlunparse
 
 import requests
+from concurrent.futures import ThreadPoolExecutor
 
 ROOT = os.path.dirname(os.path.abspath(__file__))
 STATE_PATH = os.path.join(ROOT, "state.json")
@@ -35,6 +36,19 @@ MAX_ALERTS_PER_RUN = int(os.environ.get("MAX_ALERTS_PER_RUN", "10"))
 MIN_TRUST = int(os.environ.get("MIN_TRUST", "0"))
 MAX_RDAP_LOOKUPS = 15
 DRY_RUN = os.environ.get("DRY_RUN") == "1"
+US_ONLY = os.environ.get("US_ONLY", "1") == "1"        # only run US-targeted searches, drop China-domestic sites
+STRICT_US = os.environ.get("STRICT_US", "1") == "1"    # require a sign the item ships from the US
+DEBUG_SERP = os.environ.get("DEBUG_SERP") == "1"       # log the raw shape of search results
+MAX_PAGE_CHECKS = 15
+ALLOW_SOLD_OUT = os.environ.get("ALLOW_SOLD_OUT") == "1"
+SHIP_ZIP = os.environ.get("SHIP_ZIP", "").strip()          # ZIP + state is all a shipping quote needs
+SHIP_STATE = os.environ.get("SHIP_STATE", "").strip()
+SHIP_COUNTRY = os.environ.get("SHIP_COUNTRY", "").strip() or "US"
+_est = os.environ.get("SHIP_ESTIMATE_USD", "").strip()
+SHIP_ESTIMATE_USD = float(_est) if _est else None          # one flat number overrides the built-in guesses
+REJECT_TTL_HOURS = 24
+UA = ("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
+      "(KHTML, like Gecko) Chrome/124.0 Safari/537.36")
 
 # --------------------------------------------------------------------------
 # Matching: ONLY Moon 13
@@ -73,6 +87,28 @@ BLOCKED_LABELS = {
     "twitter", "x", "bilibili", "xiaohongshu", "zhihu", "wikipedia", "baidu",
     "weibo", "tumblr", "quora", "fandom",
 }
+
+GOOGLE_LABELS = {"google", "googleusercontent", "gstatic", "googleadservices", "goo"}
+
+# Chinese domestic marketplaces: sellers there ship within China
+CN_DOMESTIC_LABELS = {
+    "taobao", "tmall", "jd", "goofish", "xianyu", "1688", "yangkeduo", "pinduoduo",
+    "dewu", "douyin", "kuaishou", "alibaba", "weidian", "youzan",
+}
+
+US_SHIP_RE = re.compile(
+    r"ships? from (?:the )?(?:us|usa|u\.s\.a?\.?|united states)\b"
+    r"|(?:us|usa|u\.s\.) warehouse|from (?:our )?(?:us|usa) warehouse"
+    r"|(?:us|usa) seller|fast (?:us|usa) shipping|ships? domestically"
+    r"|(?:item location|located in)[:\s]{1,3}(?:[a-z .]{0,30}, ?)?(?:united states|usa)\b"
+    r"|美国仓|美国现货|美国发货|美国直发|美仓|美国本土"
+)
+CN_SHIP_RE = re.compile(
+    r"ships? from (?:china|hong kong|shenzhen|guangzhou|hk)\b"
+    r"|shipping from (?:china|hong kong)\b|china warehouse"
+    r"|(?:item location|located in)[:\s]{1,3}(?:[a-z .]{0,30}, ?)?(?:china|hong kong)\b"
+    r"|国内发货|国内现货|大陆发货"
+)
 
 # label (second-level domain name, any TLD) -> (points, note)
 MARKETPLACES = {
@@ -239,7 +275,16 @@ def score_listing(item, state, now, rdap_budget):
         score -= 25
         reasons.append("proxy/replica/custom-style wording (-25)")
 
-    price, cur = extract_price(f"{item['title']} {item['desc']} {item.get('price', '')}", host)
+    if item.get("us"):
+        score += 15
+        reasons.append("mentions US warehouse/shipping (+15)")
+    if item.get("cn"):
+        score -= 25
+        reasons.append("mentions shipping from China (-25)")
+
+    price, cur = item.get("price"), item.get("currency")
+    if not isinstance(price, (int, float)) or not price:
+        price, cur = extract_price(f"{text} {item.get('price_text', '')}", host)
     ptype = product_type(text)
     item["price"], item["currency"], item["ptype"] = price, cur, ptype
     if price and cur and ptype:
@@ -265,6 +310,196 @@ def score_listing(item, state, now, rdap_budget):
     return item
 
 
+LD_RE = re.compile(r'<script[^>]+type=["\']application/ld\+json["\'][^>]*>(.*?)</script>', re.S | re.I)
+FREE_RE = re.compile(r"free (?:us |usa |standard |domestic )?shipping")
+FREE_THRESH_RE = re.compile(r"free (?:us |usa |standard |domestic )?shipping[^.$]{0,40}\$\s?(\d{2,4})")
+ESTIMATES = {"case": 20.0, "box": 8.0, "pack": 4.5, "single": 4.5}  # rough guesses, USD
+
+
+def fetch_html(url):
+    try:
+        r = requests.get(url, timeout=8, stream=True,
+                         headers={"User-Agent": UA, "Accept-Language": "en-US,en;q=0.9"})
+        if not r.ok:
+            return ""
+        return r.raw.read(400_000, decode_content=True).decode("utf-8", "ignore")
+    except Exception:
+        return ""
+
+
+def walk_json(obj):
+    if isinstance(obj, dict):
+        yield obj
+        for v in obj.values():
+            yield from walk_json(v)
+    elif isinstance(obj, list):
+        for v in obj:
+            yield from walk_json(v)
+
+
+def to_float(v):
+    try:
+        return float(str(v).replace(",", "").strip())
+    except (TypeError, ValueError):
+        return None
+
+
+def parse_jsonld(html):
+    """(price, currency, shipping_cost, in_stock) from schema.org JSON-LD."""
+    price = cur = ship = stock = None
+    for m in LD_RE.finditer(html):
+        try:
+            data = json.loads(m.group(1))
+        except Exception:
+            continue
+        for d in walk_json(data):
+            types = d.get("@type")
+            types = types if isinstance(types, list) else [types]
+            if any(t in ("Offer", "AggregateOffer") for t in types):
+                raw = d.get("price")
+                if raw in (None, ""):
+                    raw = d.get("lowPrice")
+                p = to_float(raw)
+                if p is not None and price is None:
+                    price, cur = p, d.get("priceCurrency")
+                av = str(d.get("availability") or "").lower()
+                if stock is None and av:
+                    if "outofstock" in av or "soldout" in av:
+                        stock = False
+                    elif "instock" in av or "limitedavailability" in av:
+                        stock = True
+            sr = d.get("shippingRate")
+            if isinstance(sr, dict) and ship is None:
+                ship = to_float(sr.get("value"))
+    return price, cur, ship, stock
+
+
+def parse_meta_price(html):
+    price = cur = None
+    for tag in re.findall(r"<meta\b[^>]*>", html, flags=re.I):
+        attrs = {k.lower(): v for k, v in re.findall(r'([\w:-]+)=["\']([^"\']*)["\']', tag)}
+        name = (attrs.get("property") or attrs.get("name") or "").lower()
+        if name in ("og:price:amount", "product:price:amount") and price is None:
+            price = to_float(attrs.get("content"))
+        elif name in ("og:price:currency", "product:price:currency") and cur is None:
+            cur = attrs.get("content")
+    return price, cur
+
+
+def shopify_currency(html):
+    m = re.search(r'shopify\.currency\s*=\s*\{[^}]*?"active"\s*:\s*"([A-Z]{3})"', html, flags=re.I)
+    return m.group(1).upper() if m else None
+
+
+def shopify_info(url, html):
+    """Exact price/stock/variant for Shopify product pages via the store's own /products/<handle>.js."""
+    p = urlparse(url)
+    m = re.match(r"^/(?:[a-z]{2}(?:-[a-z]{2})?/)?products/([^/?#]+)", p.path)
+    if not m or "shopify" not in html.lower():
+        return None
+    origin = f"{p.scheme}://{p.netloc}"
+    try:
+        r = requests.get(f"{origin}/products/{m.group(1)}.js", timeout=8, headers={"User-Agent": UA})
+        d = r.json()
+    except Exception:
+        return None
+    variants = d.get("variants") or []
+    if not variants:
+        return None
+    avail = [v for v in variants if v.get("available")]
+    v = (avail or variants)[0]
+    price = v.get("price")
+    price = price / 100 if isinstance(price, int) else to_float(price)  # .js returns cents
+    return {"origin": origin, "variant_id": v.get("id"), "price": price,
+            "available": bool(avail), "options": len(variants)}
+
+
+def shopify_shipping(origin, variant_id):
+    """Ask the store's own cart shipping estimator for rates to SHIP_ZIP.
+    Uses a throwaway cart session; nothing is purchased or saved. Returns [(name, cost)] or []."""
+    try:
+        s = requests.Session()
+        s.headers.update({"User-Agent": UA})
+        if not s.post(f"{origin}/cart/add.js", json={"id": variant_id, "quantity": 1}, timeout=8).ok:
+            return []
+        r = s.get(f"{origin}/cart/shipping_rates.json", timeout=10, params={
+            "shipping_address[zip]": SHIP_ZIP,
+            "shipping_address[province]": SHIP_STATE,
+            "shipping_address[country]": SHIP_COUNTRY,
+        })
+        if not r.ok:
+            return []
+        return [(x.get("name", "shipping"), float(x["price"]))
+                for x in r.json().get("shipping_rates", []) if "price" in x]
+    except Exception:
+        return []
+
+
+def inspect_listing(url):
+    """Fetch the listing page (best effort) and pull out ship-from signals, price,
+    shipping cost and stock. Any failure just leaves fields empty."""
+    out = {"us": False, "cn": False, "price": None, "currency": None, "ship_cost": None,
+           "ship_note": "", "ship_source": None, "in_stock": None, "shopify": None, "multi": 0}
+    html = fetch_html(url)
+    if not html:
+        return out
+    text = re.sub(r"<(style|script).*?</\1>", " ", html, flags=re.S | re.I)
+    text = re.sub(r"<[^>]+>", " ", text)
+    t = re.sub(r"\s+", " ", unicodedata.normalize("NFKC", text)).lower()
+    out["us"], out["cn"] = bool(US_SHIP_RE.search(t)), bool(CN_SHIP_RE.search(t))
+
+    price, cur, ship, stock = parse_jsonld(html)
+    mprice, mcur = parse_meta_price(html)
+    if price is None:
+        price, cur = mprice, mcur
+    elif cur is None:
+        cur = mcur
+    cur = cur or shopify_currency(html)
+
+    sh = shopify_info(url, html)
+    if sh:
+        out["shopify"] = {"origin": sh["origin"], "variant_id": sh["variant_id"]}
+        out["multi"] = sh["options"]
+        stock = sh["available"]
+        if sh["price"] is not None:
+            price = sh["price"]
+
+    if ship is not None:
+        out["ship_cost"], out["ship_source"] = ship, "page"
+    else:
+        m = FREE_THRESH_RE.search(t)
+        if m:
+            thr = float(m.group(1))
+            if price and cur in (None, "USD") and price >= thr:
+                out.update(ship_cost=0.0, ship_source="page", ship_note=f"free over ${thr:g}")
+            else:
+                out["ship_note"] = f"store offers free shipping over ${thr:g}"
+        elif FREE_RE.search(t):
+            out.update(ship_cost=0.0, ship_source="page", ship_note="page says free shipping")
+    out.update(price=price, currency=cur, in_stock=stock)
+    return out
+
+
+def estimate_shipping(ptype):
+    if SHIP_ESTIMATE_USD is not None:
+        return SHIP_ESTIMATE_USD
+    return ESTIMATES.get(ptype, 7.0)
+
+
+def finalize_shipping(item):
+    """Best shipping figure: store quote to SHIP_ZIP > what the page says > rough estimate."""
+    sh = item.get("shopify")
+    if SHIP_ZIP and sh and sh.get("variant_id"):
+        rates = shopify_shipping(sh["origin"], sh["variant_id"])
+        if rates:
+            name, cost = min(rates, key=lambda x: x[1])
+            item.update(ship_cost=cost, ship_source="quoted", ship_note=name)
+            return
+    if item.get("ship_cost") is None and item.get("currency") in (None, "USD"):
+        item["ship_cost"] = estimate_shipping(item.get("ptype"))
+        item["ship_source"] = "estimate"
+
+
 # --------------------------------------------------------------------------
 # Search (Bright Data SERP API)
 # --------------------------------------------------------------------------
@@ -288,6 +523,38 @@ def serp(query, hl, gl, page=0):
     raise RuntimeError(f"SERP failed for {query!r}: {last}")
 
 
+def unwrap_google(link):
+    """Real destination for a Google redirect link; None for Google-owned pages."""
+    p = urlparse(link)
+    if domain_label(p.netloc) in GOOGLE_LABELS:
+        if p.path == "/url":
+            q = dict(parse_qsl(p.query))
+            dest = q.get("q") or q.get("url") or ""
+            if dest.startswith("http") and domain_label(urlparse(dest).netloc) not in GOOGLE_LABELS:
+                return dest
+        return None
+    return link
+
+
+def pick_url(it):
+    for k in ("link", "url", "original_link"):
+        v = it.get(k)
+        if isinstance(v, str) and v.startswith("http"):
+            real = unwrap_google(v)
+            if real:
+                return real
+    return None
+
+
+def debug_dump(query, data):
+    keys = list(data)[:20] if isinstance(data, dict) else type(data).__name__
+    print(f"[debug] query={query!r} keys={keys}")
+    if isinstance(data, dict):
+        for key in ("organic", "shopping", "popular_products"):
+            for it in (data.get(key) or [])[:2]:
+                print(f"[debug] {key}: {json.dumps(it, ensure_ascii=False)[:300]}")
+
+
 def extract_results(data):
     """Pull listings out of Bright Data's parsed Google JSON, defensively."""
     out = []
@@ -297,14 +564,14 @@ def extract_results(data):
         for it in data.get(key) or []:
             if not isinstance(it, dict):
                 continue
-            link = it.get("link") or it.get("url")
-            if not link or not link.startswith("http"):
+            link = pick_url(it)
+            if not link:
                 continue
             out.append({
                 "url": link,
                 "title": it.get("title") or it.get("name") or "",
                 "desc": it.get("description") or it.get("snippet") or "",
-                "price": str(it.get("price") or ""),
+                "price_text": str(it.get("price") or ""),
             })
     return out
 
@@ -331,6 +598,7 @@ def load_state():
     s.setdefault("seen", {})
     s.setdefault("prices", {})
     s.setdefault("domains", {})
+    s.setdefault("rejected", {})
     return s
 
 
@@ -342,11 +610,40 @@ def save_state(state):
 def expire_seen(state, now):
     cutoff = now - timedelta(hours=SEEN_TTL_HOURS)
     state["seen"] = {u: t for u, t in state["seen"].items() if parse_dt(t) > cutoff}
+    rcut = now - timedelta(hours=REJECT_TTL_HOURS)
+    state["rejected"] = {u: t for u, t in state["rejected"].items() if parse_dt(t) > rcut}
 
 
 # --------------------------------------------------------------------------
 # Discord
 # --------------------------------------------------------------------------
+def fmt_money(v, cur):
+    if cur == "USD":
+        return f"${v:,.2f}"
+    return f"{v:,.2f} {cur or ''}".strip()
+
+
+def ship_text(item):
+    c, src, note = item.get("ship_cost"), item.get("ship_source"), item.get("ship_note")
+    if c is None:
+        return note or "unknown, check at checkout"
+    money = "Free" if c == 0 else f"${c:,.2f}"
+    if src == "quoted":
+        return f"{money} ({note}, quoted to your ZIP)"
+    if src == "estimate":
+        return f"~{money} (rough estimate)"
+    extra = f", {note}" if note else ""
+    return f"{money} (from listing{extra}; verify)"
+
+
+def est_total(item):
+    p, c = item.get("price"), item.get("ship_cost")
+    if not p or c is None or item.get("currency") != "USD":
+        return None
+    approx = "≈ " if item.get("ship_source") in ("estimate", "page") else ""
+    return f"{approx}${p + c:,.2f}"
+
+
 def build_embed(item):
     score = item["trust"]
     if score >= 75:
@@ -356,13 +653,29 @@ def build_embed(item):
     else:
         color, tag = 0xE74C3C, "🔴 Be careful"
     host = urlparse(item["url"]).netloc.replace("www.", "")
+    price, cur = item.get("price"), item.get("currency")
+    if price:
+        price_val = fmt_money(price, cur)
+        if item.get("multi", 0) > 1:
+            price_val += f" (first of {item['multi']} options)"
+    else:
+        price_val = "not found, check the listing"
     fields = [
+        {"name": "Price", "value": price_val, "inline": True},
+        {"name": "Shipping", "value": ship_text(item)[:200], "inline": True},
+    ]
+    total = est_total(item)
+    if total:
+        fields.append({"name": "Est. total (before tax)", "value": total, "inline": True})
+    fields += [
         {"name": "Trust score", "value": f"**{score}/100**  {tag}", "inline": True},
         {"name": "Source", "value": host[:100], "inline": True},
+        {"name": "Ships from US", "inline": True,
+         "value": "✅ US warehouse/location mentioned" if item.get("us") else "❔ not confirmed"},
     ]
-    if item.get("price"):
-        fields.append({"name": "Price (from snippet)",
-                       "value": f"{item['price']:g} {item['currency']}", "inline": True})
+    if item.get("in_stock") is not None:
+        fields.append({"name": "Stock", "inline": True,
+                       "value": "✅ in stock" if item["in_stock"] else "⛔ appears sold out"})
     fields.append({"name": "Why this score",
                    "value": "\n".join("• " + r for r in item["reasons"])[:1000] or "-"})
     return {
@@ -371,7 +684,7 @@ def build_embed(item):
         "description": (item["desc"] or "")[:300],
         "color": color,
         "fields": fields,
-        "footer": {"text": f"Score uses search-snippet data only • matched {item['how']}"},
+        "footer": {"text": f"Score uses search-snippet and page data • matched {item['how']}"},
     }
 
 
@@ -408,27 +721,40 @@ def notify_admin(msg):
 # --------------------------------------------------------------------------
 # Main
 # --------------------------------------------------------------------------
+def reject(state, key, now, why, url):
+    state["rejected"][key] = now.isoformat()
+    print(f"[drop] {why}: {url}")
+
+
 def run():
     now = datetime.now(timezone.utc)
     state = load_state()
     expire_seen(state, now)
     with open(QUERIES_PATH, encoding="utf-8") as f:
         queries = json.load(f)
+    if US_ONLY:
+        queries = [q for q in queries if q.get("gl", "us") == "us"]
 
     candidates, failures, rdap_budget = {}, 0, [MAX_RDAP_LOOKUPS]
     for q in queries:
         try:
             for page in range(q.get("pages", 1)):
                 data = serp(q["q"], q.get("hl", "en"), q.get("gl", "us"), page)
+                if DEBUG_SERP and page == 0:
+                    debug_dump(q["q"], data)
                 for r in extract_results(data):
                     key = canonical(r["url"])
-                    if key in candidates:
+                    if key in candidates or key in state["seen"] or key in state["rejected"]:
                         continue
-                    label = domain_label(urlparse(r["url"]).netloc)
-                    if label in BLOCKED_LABELS:
+                    host = urlparse(r["url"]).netloc.lower()
+                    label = domain_label(host)
+                    if label in BLOCKED_LABELS or label in GOOGLE_LABELS:
                         continue
                     ok, exact, how = match_moon13(r["title"], r["desc"])
                     if not ok:
+                        continue
+                    if US_ONLY and (label in CN_DOMESTIC_LABELS or host.endswith(".cn")):
+                        reject(state, key, now, "China-domestic site", r["url"])
                         continue
                     r.update(exact=exact, how=how, key=key)
                     candidates[key] = r
@@ -436,20 +762,59 @@ def run():
             failures += 1
             print(f"[warn] {e}", file=sys.stderr)
 
-    if failures == len(queries):
+    if queries and failures == len(queries):
         notify_admin("⚠️ Moon 13 bot: every search failed this run. Check the Bright Data key/zone/balance.")
         print("All searches failed", file=sys.stderr)
         return 1
 
-    new = [c for k, c in candidates.items() if k not in state["seen"]]
-    scored = [score_listing(c, state, now, rdap_budget) for c in new]
-    scored = [s for s in scored if s["trust"] >= MIN_TRUST]
-    scored.sort(key=lambda s: s["trust"], reverse=True)
-    to_send = scored[:MAX_ALERTS_PER_RUN]  # the rest stay unseen and go out next run
+    # 1) snippet signals, then 2) one page fetch per candidate for price / shipping / stock
+    items = list(candidates.values())
+    for it in items:
+        low = unicodedata.normalize("NFKC", f"{it['title']} {it['desc']}").lower()
+        it["us"], it["cn"], it["fetched"] = bool(US_SHIP_RE.search(low)), bool(CN_SHIP_RE.search(low)), False
+        if FREE_RE.search(low):
+            it.update(ship_cost=0.0, ship_source="snippet", ship_note="snippet says free shipping")
+    to_fetch = [it for it in items if not it["cn"]][:MAX_PAGE_CHECKS]
+    if to_fetch:
+        with ThreadPoolExecutor(max_workers=5) as ex:
+            details = list(ex.map(inspect_listing, [it["url"] for it in to_fetch]))
+        for it, d in zip(to_fetch, details):
+            it["fetched"] = True
+            it["us"], it["cn"] = it["us"] or d["us"], it["cn"] or d["cn"]
+            for k in ("price", "currency", "in_stock", "shopify", "multi"):
+                it[k] = d[k]
+            if d["ship_cost"] is not None or it.get("ship_cost") is None:
+                for k in ("ship_cost", "ship_note", "ship_source"):
+                    it[k] = d[k]
 
-    print(f"queries={len(queries)} failed={failures} matches={len(candidates)} new={len(new)} sending={len(to_send)}")
+    scored = [score_listing(it, state, now, rdap_budget) for it in items]
+    scored.sort(key=lambda s: s["trust"], reverse=True)
+
+    final = []
+    for s in scored:
+        if s["cn"]:
+            reject(state, s["key"], now, "ships from China", s["url"])
+            continue
+        if STRICT_US and not s["us"]:
+            if s["fetched"]:
+                reject(state, s["key"], now, "no US shipping signal", s["url"])
+            continue  # over the page-check budget: look again next run
+        if s.get("in_stock") is False and not ALLOW_SOLD_OUT:
+            reject(state, s["key"], now, "sold out", s["url"])
+            continue
+        if s["trust"] >= MIN_TRUST:
+            final.append(s)
+
+    final.sort(key=lambda s: s["trust"], reverse=True)
+    to_send = final[:MAX_ALERTS_PER_RUN]  # the rest stay unseen and go out next run
     for s in to_send:
-        print(f"  {s['trust']:3d}  {s['url']}  | {'; '.join(s['reasons'])}")
+        finalize_shipping(s)
+
+    print(f"queries={len(queries)} failed={failures} matches={len(candidates)} "
+          f"passed_filters={len(final)} sending={len(to_send)}")
+    for s in to_send:
+        print(f"  {s['trust']:3d}  {s['url']}  | price={s.get('price')} {s.get('currency') or ''} "
+              f"ship={s.get('ship_cost')} ({s.get('ship_source')}) | {'; '.join(s['reasons'])}")
 
     if to_send and not DRY_RUN:
         if not WEBHOOK:
