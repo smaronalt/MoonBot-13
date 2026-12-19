@@ -35,6 +35,8 @@ SEEN_TTL_HOURS = int(os.environ.get("SEEN_TTL_HOURS", "168"))
 MAX_ALERTS_PER_RUN = int(os.environ.get("MAX_ALERTS_PER_RUN", "10"))
 MIN_TRUST = int(os.environ.get("MIN_TRUST", "0"))
 MAX_RDAP_LOOKUPS = 15
+# User-confirmed rebrand: the current domain age does not represent the shop's operating history.
+DOMAIN_REBRAND_EXEMPT = {"funtcg.com"}
 DRY_RUN = os.environ.get("DRY_RUN") == "1"
 US_ONLY = os.environ.get("US_ONLY", "1") == "1"        # only run US-targeted searches, drop China-domestic sites
 STRICT_US = os.environ.get("STRICT_US", "1") == "1"    # require a sign the item ships from the US
@@ -104,9 +106,9 @@ US_SHIP_RE = re.compile(
     r"|美国仓|美国现货|美国发货|美国直发|美仓|美国本土"
 )
 CN_SHIP_RE = re.compile(
-    r"ships? from (?:china|hong kong|shenzhen|guangzhou|hk)\b"
-    r"|shipping from (?:china|hong kong)\b|china warehouse"
-    r"|(?:item location|located in)[:\s]{1,3}(?:[a-z .]{0,30}, ?)?(?:china|hong kong)\b"
+    r"ships? from\s*:?\s*(?:china|hong kong|shenzhen|guangzhou|hk)\b"
+    r"|shipping from\s*:?\s*(?:china|hong kong|hk)\b|china warehouse"
+    r"|(?:item location|located in|ships? from)[:\s]{1,3}(?:[a-z .]{0,30}, ?)?(?:china|hong kong|hk)\b"
     r"|国内发货|国内现货|大陆发货"
 )
 # Explicit non-US origin signals. Unknown/ambiguous wording is NOT treated as non-US.
@@ -261,22 +263,24 @@ def score_listing(item, state, now, rdap_budget):
         score += pts
         reasons.append(f"{note} ({pts:+d})")
     else:
-        age = domain_age_days(domain, state, now, rdap_budget)
-        if age is None:
-            reasons.append("independent shop, domain age unknown (0)")
-        elif age < 90:
-            score -= 25
-            reasons.append(f"independent shop, domain only {age} days old (-25)")
-        elif age < 365:
-            score -= 10
-            reasons.append(f"independent shop, domain under 1 year old (-10)")
-        elif age >= 1095:
-            # Domain longevity is a weak signal, not proof that the seller is legitimate.
-            score += 3
-            reasons.append(f"domain registered {age // 365}+ years ago (+3; not seller-age verification)")
+        if domain in DOMAIN_REBRAND_EXEMPT:
+            reasons.append("domain age excluded: known rebrand (seller history not inferred from domain)")
         else:
-            score += 1
-            reasons.append("domain registered 1-3 years ago (+1; weak signal only)")
+            age = domain_age_days(domain, state, now, rdap_budget)
+            if age is None:
+                reasons.append("independent shop, domain age unknown (0)")
+            elif age < 90:
+                score -= 5
+                reasons.append(f"domain registered {age} days ago (-5; weak signal only)")
+            elif age < 365:
+                score -= 2
+                reasons.append(f"domain registered under 1 year ago (-2; weak signal only)")
+            elif age >= 1095:
+                score += 3
+                reasons.append(f"domain registered {age // 365}+ years ago (+3; not seller-age verification)")
+            else:
+                score += 1
+                reasons.append("domain registered 1-3 years ago (+1; weak signal only)")
 
     if item["exact"]:
         score += 8
@@ -293,11 +297,19 @@ def score_listing(item, state, now, rdap_budget):
     if item.get("cn"):
         score -= 25
         reasons.append("mentions shipping from China (-25)")
+    # These are seller/page claims, not independently verified guarantees.
+    claims = item.get("claims", {})
+    if claims.get("licensed"):
+        score += 4
+        reasons.append("listing states officially licensed (+4; seller claim)")
+    if claims.get("sealed"):
+        score += 3
+        reasons.append("listing states factory sealed (+3; seller claim)")
 
     price, cur = item.get("price"), item.get("currency")
     if not isinstance(price, (int, float)) or not price:
         price, cur = extract_price(f"{text} {item.get('price_text', '')}", host)
-    ptype = product_type(text)
+    ptype = item.get("ptype") or product_type(text)
     item["price"], item["currency"], item["ptype"] = price, cur, ptype
     if price and cur and ptype:
         hist = state["prices"].get(f"{cur}:{ptype}", [])
@@ -404,7 +416,7 @@ def shopify_currency(html):
 
 
 def shopify_info(url, html):
-    """Exact price/stock/variant for Shopify product pages via the store's own /products/<handle>.js."""
+    """Return every Shopify variant so box and case options become separate listings."""
     p = urlparse(url)
     m = re.match(r"^/(?:[a-z]{2}(?:-[a-z]{2})?/)?products/([^/?#]+)", p.path)
     if not m or "shopify" not in html.lower():
@@ -412,18 +424,24 @@ def shopify_info(url, html):
     origin = f"{p.scheme}://{p.netloc}"
     try:
         r = requests.get(f"{origin}/products/{m.group(1)}.js", timeout=8, headers={"User-Agent": UA})
+        r.raise_for_status()
         d = r.json()
     except Exception:
         return None
     variants = d.get("variants") or []
     if not variants:
         return None
-    avail = [v for v in variants if v.get("available")]
-    v = (avail or variants)[0]
-    price = v.get("price")
-    price = price / 100 if isinstance(price, int) else to_float(price)  # .js returns cents
-    return {"origin": origin, "variant_id": v.get("id"), "price": price,
-            "available": bool(avail), "options": len(variants)}
+    parsed = []
+    for v in variants:
+        raw_price = v.get("price")
+        price = raw_price / 100 if isinstance(raw_price, int) else to_float(raw_price)
+        parsed.append({
+            "variant_id": v.get("id"),
+            "title": (v.get("public_title") or v.get("title") or "Default").strip(),
+            "price": price,
+            "available": bool(v.get("available")),
+        })
+    return {"origin": origin, "variants": parsed}
 
 
 def shopify_shipping(origin, variant_id):
@@ -459,6 +477,20 @@ def inspect_listing(url):
     text = re.sub(r"<[^>]+>", " ", text)
     t = re.sub(r"\s+", " ", unicodedata.normalize("NFKC", text)).lower()
     out["us"], out["cn"] = bool(US_SHIP_RE.search(t)), bool(CN_SHIP_RE.search(t))
+    # Capture the actual origin label for the alert, not just the US/non-US decision.
+    origin_match = re.search(
+        r"(?:ships? from|shipping from|item location|located in)\s*[:\-]?\s*"
+        r"(?:the\s+)?(hong kong|hk|china|shenzhen|guangzhou|united states|usa|us)\b", t
+    )
+    out["ship_origin"] = origin_match.group(1).upper() if origin_match and origin_match.group(1).lower() == "hk" else (origin_match.group(1).title() if origin_match else None)
+    # Search both visible text and raw HTML because some storefronts put badges in attributes/JSON.
+    claim_text = t + " " + html.lower()
+    out["claims"] = {
+        "licensed": bool(re.search(r"officially licensed|official license|officially authorised|officially authorized|officially-licensed", claim_text)),
+        "sealed": bool(re.search(r"factory[ -]?sealed|factory sealed", claim_text)),
+    }
+    carrier = re.search(r"air\s*express\s*worldwide", claim_text, re.I)
+    out["shipping_method"] = "Air Express Worldwide" if carrier else None
     out["non_us"] = bool(NON_US_SHIP_RE.search(t)) or out["cn"]
 
     price, cur, ship, stock = parse_jsonld(html)
@@ -471,11 +503,14 @@ def inspect_listing(url):
 
     sh = shopify_info(url, html)
     if sh:
-        out["shopify"] = {"origin": sh["origin"], "variant_id": sh["variant_id"]}
-        out["multi"] = sh["options"]
-        stock = sh["available"]
-        if sh["price"] is not None:
-            price = sh["price"]
+        out["shopify"] = {"origin": sh["origin"], "variants": sh["variants"]}
+        # The main record is expanded into one alert per variant in run().
+        available = [v for v in sh["variants"] if v["available"]]
+        selected = available[0] if available else sh["variants"][0]
+        out["multi"] = len(sh["variants"])
+        stock = bool(available)
+        if selected["price"] is not None:
+            price = selected["price"]
 
     if ship is not None:
         out["ship_cost"], out["ship_source"] = ship, "page"
@@ -498,6 +533,45 @@ def estimate_shipping(ptype):
         return SHIP_ESTIMATE_USD
     return ESTIMATES.get(ptype, 7.0)
 
+
+
+def expand_variants(item):
+    """Split Shopify variant options into independently priced product listings."""
+    sh = item.get("shopify") or {}
+    variants = sh.get("variants") or []
+    if len(variants) <= 1:
+        return [item]
+    expanded = []
+    for variant in variants:
+        v = dict(item)
+        vtitle = variant.get("title") or "Variant"
+        v["title"] = f"{item.get('title', 'Moon 13')} — {vtitle}"
+        v["price"] = variant.get("price")
+        v["currency"] = item.get("currency") or "USD"
+        v["in_stock"] = bool(variant.get("available"))
+        v["shopify"] = {"origin": sh.get("origin"), "variant_id": variant.get("variant_id")}
+        v["variant_title"] = vtitle
+        v["multi"] = 0
+        v["url"] = add_variant_to_url(item["url"], variant.get("variant_id"))
+        v["key"] = canonical(v["url"])
+        # Prefer the variant label itself; page-wide descriptions often mention
+        # both boxes and cases and would otherwise misclassify every option.
+        v["ptype"] = product_type(vtitle) or product_type(v["title"])
+        expanded.append(v)
+    # Box options first, then cases, then anything not confidently classified.
+    def priority(v):
+        kind = product_type(f"{v.get('variant_title', '')} {v.get('title', '')}")
+        return {"box": 0, "case": 1, "pack": 2, "single": 3}.get(kind, 4)
+    return sorted(expanded, key=priority)
+
+
+def add_variant_to_url(url, variant_id):
+    if not variant_id:
+        return url
+    p = urlparse(url)
+    q = dict(parse_qsl(p.query, keep_blank_values=True))
+    q["variant"] = str(variant_id)
+    return urlunparse((p.scheme, p.netloc, p.path, p.params, urlencode(q), p.fragment))
 
 def finalize_shipping(item):
     """Best shipping figure: store quote to SHIP_ZIP > what the page says > rough estimate."""
@@ -687,8 +761,8 @@ def build_embed(item):
     price, cur = item.get("price"), item.get("currency")
     if price:
         price_val = fmt_money(price, cur)
-        if item.get("multi", 0) > 1:
-            price_val += f" (first of {item['multi']} options)"
+        if item.get("variant_title"):
+            price_val += f" ({item['variant_title']})"
     else:
         price_val = "not found, check the listing"
     fields = [
@@ -702,10 +776,20 @@ def build_embed(item):
         {"name": "Trust score", "value": f"**{score}/100**  {tag}", "inline": True},
         {"name": "Source", "value": host[:100], "inline": True},
         {"name": "Shipping origin", "inline": True,
-         "value": ("✅ Confirmed US" if item.get("ship_status") == "confirmed_us" else
-                   "⛔ Confirmed non-US" if item.get("ship_status") == "confirmed_non_us" else
-                   "⚠️ Unverified — shipping origin unavailable")},
+         "value": (("⛔ Confirmed non-US — " + str(item.get("ship_origin") or "origin not specified")) if item.get("ship_status") == "confirmed_non_us" else
+                   ("✅ Confirmed US — " + str(item.get("ship_origin") or "United States")) if item.get("ship_status") == "confirmed_us" else
+                   ("⚠️ Unverified" + (" — page mentions " + str(item.get("ship_origin")) if item.get("ship_origin") else " — shipping origin unavailable")))},
     ]
+    claims = item.get("claims", {})
+    claim_text = []
+    if claims.get("licensed"):
+        claim_text.append("Officially licensed (seller claim)")
+    if claims.get("sealed"):
+        claim_text.append("Factory sealed (seller claim)")
+    if item.get("shipping_method"):
+        claim_text.append(f"Shipping method: {item['shipping_method']}")
+    if claim_text:
+        fields.append({"name": "Listing claims / delivery", "value": " • ".join(claim_text)[:200], "inline": False})
     if item.get("in_stock") is not None:
         fields.append({"name": "Stock", "inline": True,
                        "value": "✅ in stock" if item["in_stock"] else "⛔ appears sold out"})
@@ -816,12 +900,19 @@ def run():
             it["fetched"] = True
             it["us"], it["cn"] = it["us"] or d["us"], it["cn"] or d["cn"]
             it["non_us"] = it.get("non_us", False) or d.get("non_us", False) or d["cn"]
-            for k in ("price", "currency", "in_stock", "shopify", "multi"):
-                it[k] = d[k]
+            for k in ("price", "currency", "in_stock", "shopify", "multi", "claims", "shipping_method", "ship_origin"):
+                if k in d:
+                    it[k] = d[k]
             if d["ship_cost"] is not None or it.get("ship_cost") is None:
                 for k in ("ship_cost", "ship_note", "ship_source"):
                     it[k] = d[k]
 
+    # Expand multi-option Shopify products into one record per variant (box/case/etc.).
+    expanded_items = []
+    for it in items:
+        expanded_items.extend(expand_variants(it))
+    # Preserve box-first ordering when alert capacity is limited.
+    items = expanded_items
     scored = [score_listing(it, state, now, rdap_budget) for it in items]
     scored.sort(key=lambda s: s["trust"], reverse=True)
 
@@ -842,7 +933,10 @@ def run():
         if s["trust"] >= MIN_TRUST:
             final.append(s)
 
-    final.sort(key=lambda s: s["trust"], reverse=True)
+    final.sort(key=lambda s: (
+        {"box": 0, "case": 1, "pack": 2, "single": 3}.get(s.get("ptype"), 4),
+        -s["trust"],
+    ))
     to_send = final[:MAX_ALERTS_PER_RUN]  # the rest stay unseen and go out next run
     for s in to_send:
         finalize_shipping(s)
