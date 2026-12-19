@@ -1,9 +1,14 @@
 [
-  {"q": "KAYOU My Little Pony Moon 13",        "hl": "en",    "gl": "us"},
-  {"q": "MLP Moon 13 booster box",             "hl": "en",    "gl": "us"},
-  {"q": "Kayou MLP Moon 13 buy",               "hl": "en",    "gl": "us"},
-  {"q": "卡游 小马宝莉 辉月包 第13弹",            "hl": "zh-CN", "gl": "cn"},
-  {"q": "小马宝莉 辉月13",                       "hl": "zh-CN", "gl": "cn"},
-  {"q": "辉月包13弹",                            "hl": "zh-CN", "gl": "cn"},
-  {"q": "卡遊 小馬寶莉 輝月包第13彈",             "hl": "zh-TW", "gl": "tw"}
+  {"q": "KAYOU My Little Pony Moon 13",                     "hl": "en",    "gl": "us", "pages": 2},
+  {"q": "MLP Moon 13 booster box",                          "hl": "en",    "gl": "us", "pages": 2},
+  {"q": "Kayou MLP Moon 13 buy",                            "hl": "en",    "gl": "us", "pages": 1},
+  {"q": "Kayou MLP Moon Edition 13 sealed box",             "hl": "en",    "gl": "us", "pages": 1},
+  {"q": "My Little Pony Friendship Eternal Moon Vol.13",     "hl": "en",    "gl": "us", "pages": 1},
+  {"q": "Friendship Forever Moon 13 booster box",           "hl": "en",    "gl": "us", "pages": 1},
+  {"q": "site:ebay.com/itm Friendship Eternal Moon VOL.13", "hl": "en",    "gl": "us", "pages": 1},
+  {"q": "Chinese Kayou Moon 13 booster box",                "hl": "en",    "gl": "us", "pages": 1},
+  {"q": "卡游 小马宝莉 辉月包 第13弹",                         "hl": "zh-CN", "gl": "cn"},
+  {"q": "小马宝莉 辉月13",                                    "hl": "zh-CN", "gl": "cn"},
+  {"q": "辉月包13弹",                                         "hl": "zh-CN", "gl": "cn"},
+  {"q": "卡遊 小馬寶莉 輝月包第13彈",                          "hl": "zh-TW", "gl": "tw"}
 ]
