@@ -67,6 +67,31 @@ CN_RE = re.compile(r"[辉輝]月(?:包|系列)? ?(?:第 ?)?(?:13|十三)(?!\d)")
 BRAND_RE = re.compile(r"kayou|卡游|卡遊")
 PONY_RE = re.compile(r"pony|mlp|小马|小馬")
 
+# Reject non-product pages, singles/sets, and sold/OOS listings.
+NON_LISTING_URL_RE = re.compile(
+    r"/(?:search|shop|deals|topics?|wiki|database|guides?|cards?)(?:/|$|[?#])",
+    re.I,
+)
+NON_LISTING_TEXT_RE = re.compile(
+    r"\bnew\s*&\s*used\s*deals\b|find great deals|card database|what rarities|rarity guide",
+    re.I,
+)
+SINGLES_OR_SET_RE = re.compile(
+    r"\b(?:you\s*pick|pick\s*your|choose\s*one|single\s*cards?|singles?|complete\s*set|"
+    r"set\s*of\s*\d+|\d+\s*card\s*set|ungraded|pre\s*owned|used\s*card)\b"
+    r"|单卡|散卡|自选|整套|二手",
+    re.I,
+)
+SOLD_OR_OOS_RE = re.compile(
+    r"\b(?:sold(?:\s+for)?(?:\s*\$|\b)|sold\s*out|out\s*of\s*stock|unavailable|ended)\b"
+    r"|已售|售罄|无货|缺货",
+    re.I,
+)
+BOX_SIGNAL_RE = re.compile(
+    r"\b(?:booster\s*box|sealed\s*box|display\s*box|box\s*set|\bbox\b)\b|整盒",
+    re.I,
+)
+
 
 def norm(text):
     """NFKC (full-width digits -> ascii), lowercase, separators -> spaces."""
@@ -85,6 +110,26 @@ def match_moon13(title, desc=""):
         return False, False, ""
     exact = bool(BRAND_RE.search(t) and PONY_RE.search(t))
     return True, exact, "Chinese name" if cn else "English name"
+
+
+def rejection_reason(url, title, desc, in_stock=None):
+    """Return a skip reason if the item is a non-listing, single/set, or sold/OOS."""
+    path = urlparse(url).path.lower()
+    combined = norm(f"{title} {desc}")
+    if NON_LISTING_URL_RE.search(path) or NON_LISTING_TEXT_RE.search(combined):
+        return "non-listing/category/database page"
+    # Allow explicit sealed booster boxes even if they mention "cards",
+    # but drop "you pick", singles, and multi-card sets.
+    if SINGLES_OR_SET_RE.search(combined) and not (
+        BOX_SIGNAL_RE.search(combined) and "you pick" not in combined and "choose one" not in combined
+    ):
+        return "singles/set/used listing"
+    if not ALLOW_SOLD_OUT:
+        if in_stock is False:
+            return "sold out"
+        if SOLD_OR_OOS_RE.search(combined):
+            return "sold/OOS listing"
+    return None
 
 
 # --------------------------------------------------------------------------
@@ -1075,7 +1120,7 @@ def send_alerts(items):
         chunk = items[i:i + 5]
         post_discord(WEBHOOK, {
             "username": "Moon 13 Finder",
-            "content": "✨ New **MLP Moon 13** listing found" + ("s" if len(chunk) > 1 else ""),
+            "content": "✨ New **MLP Moon 13** listing" + ("s" if len(chunk) > 1 else "") + " found",
             "embeds": [build_embed(x) for x in chunk],
         })
         time.sleep(1)
@@ -1126,6 +1171,10 @@ def run():
                         continue
                     if US_ONLY and (label in CN_DOMESTIC_LABELS or host.endswith(".cn")):
                         reject(state, key, now, "China-domestic site", r["url"])
+                        continue
+                    skip_why = rejection_reason(r["url"], r["title"], r["desc"])
+                    if skip_why:
+                        reject(state, key, now, skip_why, r["url"])
                         continue
                     r.update(exact=exact, how=how, key=key)
                     candidates[key] = r
@@ -1189,8 +1238,9 @@ def run():
             s["ship_status"] = "confirmed_us"
         else:
             s["ship_status"] = "unverified"
-        if s.get("in_stock") is False and not ALLOW_SOLD_OUT:
-            reject(state, s["key"], now, "sold out", s["url"])
+        skip_why = rejection_reason(s["url"], s["title"], s["desc"], in_stock=s.get("in_stock"))
+        if skip_why:
+            reject(state, s["key"], now, skip_why, s["url"])
             continue
         if s["trust"] >= MIN_TRUST:
             final.append(s)
