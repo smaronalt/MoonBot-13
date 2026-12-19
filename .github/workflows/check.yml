@@ -29,6 +29,12 @@ jobs:
           BRIGHTDATA_ZONE: ${{ secrets.BRIGHTDATA_ZONE }}
           DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}
           DISCORD_ADMIN_WEBHOOK_URL: ${{ secrets.DISCORD_ADMIN_WEBHOOK_URL }}
+          SHIP_ZIP: ${{ secrets.SHIP_ZIP }}
+          SHIP_STATE: ${{ secrets.SHIP_STATE }}
+          SHIP_COUNTRY: ${{ secrets.SHIP_COUNTRY }}
+          US_ONLY: "1"
+          STRICT_US: "1"
+          DEBUG_SERP: "1"   # remove once results look right
       - name: Save state
         if: always()
         run: |
