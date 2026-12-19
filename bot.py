@@ -49,6 +49,7 @@ SHIP_COUNTRY = os.environ.get("SHIP_COUNTRY", "").strip() or "US"
 _est = os.environ.get("SHIP_ESTIMATE_USD", "").strip()
 SHIP_ESTIMATE_USD = float(_est) if _est else None          # one flat number overrides the built-in guesses
 REJECT_TTL_HOURS = 24
+SERP_DELAY_SEC = float(os.environ.get("SERP_DELAY_SEC", "1.5"))
 UA = ("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
       "(KHTML, like Gecko) Chrome/124.0 Safari/537.36")
 
@@ -69,7 +70,7 @@ PONY_RE = re.compile(r"pony|mlp|小马|小馬")
 
 # Reject non-product pages, singles/sets, and sold/OOS listings.
 NON_LISTING_URL_RE = re.compile(
-    r"/(?:search|shop|deals|topics?|wiki|database|guides?|cards?)(?:/|$|[?#])",
+    r"/(?:search|shop|deals|topics?|wiki|database|guides?|cards?|recfb)(?:/|$|[?#])",
     re.I,
 )
 NON_LISTING_TEXT_RE = re.compile(
@@ -78,7 +79,7 @@ NON_LISTING_TEXT_RE = re.compile(
 )
 SINGLES_OR_SET_RE = re.compile(
     r"\b(?:you\s*pick|pick\s*your|choose\s*one|single\s*cards?|singles?|complete\s*set|"
-    r"set\s*of\s*\d+|\d+\s*card\s*set|ungraded|pre\s*owned|used\s*card)\b"
+    r"set\s*of\s*\d+|\d+\s*card\s*set|ungraded|pre\s*owned|used\s*card|mixed\s*lot)\b"
     r"|单卡|散卡|自选|整套|二手",
     re.I,
 )
@@ -118,8 +119,6 @@ def rejection_reason(url, title, desc, in_stock=None):
     combined = norm(f"{title} {desc}")
     if NON_LISTING_URL_RE.search(path) or NON_LISTING_TEXT_RE.search(combined):
         return "non-listing/category/database page"
-    # Allow explicit sealed booster boxes even if they mention "cards",
-    # but drop "you pick", singles, and multi-card sets.
     if SINGLES_OR_SET_RE.search(combined) and not (
         BOX_SIGNAL_RE.search(combined) and "you pick" not in combined and "choose one" not in combined
     ):
@@ -162,7 +161,6 @@ CN_SHIP_RE = re.compile(
     r"|(?:item location|located in|ships? from)[:\s]{1,3}(?:[a-z .]{0,30}, ?)?(?:china|hong kong|hk)\b"
     r"|国内发货|国内现货|大陆发货"
 )
-# Explicit non-US origin signals. Unknown/ambiguous wording is NOT treated as non-US.
 NON_US_SHIP_RE = re.compile(
     r"ships? from (?:japan|korea|south korea|taiwan|singapore|malaysia|thailand|vietnam|india|"
     r"australia|new zealand|canada|mexico|united kingdom|uk|england|germany|france|italy|spain|"
@@ -174,7 +172,6 @@ NON_US_SHIP_RE = re.compile(
     r"uk|england|germany|france|italy|spain|netherlands|poland|sweden|turkey|uae)\b"
 )
 
-# label (second-level domain name, any TLD) -> (points, note)
 MARKETPLACES = {
     "ebay": (12, "eBay: buyer protection"),
     "amazon": (10, "Amazon"),
@@ -274,8 +271,6 @@ def parse_dt(s):
 
 
 def domain_age_days(domain, state, now, budget):
-    """Domain age via the free RDAP bootstrap (no key). None if unknown.
-    budget is a one-item list used as a per-run lookup counter."""
     cache = state["domains"].get(domain)
     if cache:
         age = cache.get("age_days")
@@ -307,11 +302,6 @@ def domain_age_days(domain, state, now, budget):
 # eBay HTML scraper seller trust (no API keys required)
 # --------------------------------------------------------------------------
 def scrape_ebay_seller_from_html(html, plain_text=""):
-    """Best-effort seller extraction from eBay item HTML without OAuth keys.
-
-    Returns a dict with: verified, username, feedback_pct, feedback_score,
-    account_age_note, counterfeit_complaints, ship_origin.
-    """
     if not html:
         return {"verified": False, "error": "empty page"}
 
@@ -372,11 +362,6 @@ def scrape_ebay_seller_from_html(html, plain_text=""):
 
 
 def score_ebay_seller(info):
-    """Score eBay seller reputation separately from product/listing claims.
-
-    Caps high scores so 100% feedback alone does not produce 100/100 trust.
-    Returns (delta, reasons_list).
-    """
     if not info or not info.get("verified"):
         return 0, ["eBay seller info unverified (0; scraped fields unavailable)"]
     delta, reasons = 0, []
@@ -411,7 +396,6 @@ def score_ebay_seller(info):
 
 
 def score_listing(item, state, now, rdap_budget):
-    """Rule-based 0-100 score from what a search snippet, page, and seller data tell us."""
     score, reasons = 50, []
     url = item["url"]
     host = urlparse(url).netloc.lower()
@@ -467,7 +451,6 @@ def score_listing(item, state, now, rdap_budget):
         score -= 25
         reasons.append("mentions shipping from China (-25)")
 
-    # These are seller/page claims, not independently verified guarantees.
     claims = item.get("claims", {})
     if claims.get("licensed"):
         score += 4
@@ -481,7 +464,7 @@ def score_listing(item, state, now, rdap_budget):
         price, cur = extract_price(f"{text} {item.get('price_text', '')}", host)
     ptype = item.get("ptype") or product_type(text)
     item["price"], item["currency"], item["ptype"] = price, cur, ptype
-    if price and cur and ptype:
+    if price and cur and cur != "UNKNOWN" and ptype:
         hist = state["prices"].get(f"{cur}:{ptype}", [])
         if len(hist) >= 8:
             ratio = price / statistics.median(hist)
@@ -499,7 +482,6 @@ def score_listing(item, state, now, rdap_budget):
         else:
             reasons.append("not enough price history yet (0)")
 
-    # Cap at 95 so 100% feedback or snippet claims never imply guaranteed safety.
     item["trust"] = max(0, min(95, score))
     item["reasons"] = reasons
     return item
@@ -508,7 +490,7 @@ def score_listing(item, state, now, rdap_budget):
 LD_RE = re.compile(r'<script[^>]+type=["\']application/ld\+json["\'][^>]*>(.*?)</script>', re.S | re.I)
 FREE_RE = re.compile(r"free (?:us |usa |standard |domestic )?shipping")
 FREE_THRESH_RE = re.compile(r"free (?:us |usa |standard |domestic )?shipping[^.$]{0,40}\$\s?(\d{2,4})")
-ESTIMATES = {"case": 20.0, "box": 8.0, "pack": 4.5, "single": 4.5}  # rough guesses, USD
+ESTIMATES = {"case": 20.0, "box": 8.0, "pack": 4.5, "single": 4.5}
 
 
 def fetch_html(url):
@@ -540,7 +522,6 @@ def to_float(v):
 
 
 def parse_jsonld(html):
-    """(price, currency, shipping_cost, in_stock) from schema.org JSON-LD."""
     price = cur = ship = stock = None
     for m in LD_RE.finditer(html):
         try:
@@ -582,7 +563,6 @@ def parse_meta_price(html):
 
 
 def shopify_currency(html):
-    """Read the storefront's active currency; never silently assume USD."""
     patterns = (
         r'shopify\.currency\s*=\s*\{[^}]*?["\']active["\']\s*:\s*["\']([A-Z]{3})["\']',
         r'["\']currency_code["\']\s*:\s*["\']([A-Z]{3})["\']',
@@ -598,7 +578,6 @@ def shopify_currency(html):
 
 
 def shopify_info(url, html):
-    """Return every Shopify variant so box and case options become separate listings."""
     p = urlparse(url)
     m = re.match(r"^/(?:[a-z]{2}(?:-[a-z]{2})?/)?products/([^/?#]+)", p.path)
     if not m or "shopify" not in html.lower():
@@ -627,11 +606,7 @@ def shopify_info(url, html):
 
 
 def localized_variant_price_usd(url, variant_id):
-    """Attempt to retrieve US-market USD pricing from Shopify localization.
-
-    Returns None when USD localization cannot be verified so callers display
-    the original storefront currency instead of guessing an exchange rate.
-    """
+    """Try Shopify US localization; return (price, currency) or (None, None)."""
     p = urlparse(url)
     path = p.path
     query = dict(parse_qsl(p.query, keep_blank_values=True))
@@ -645,24 +620,23 @@ def localized_variant_price_usd(url, variant_id):
                            data={"country_code": "US", "return_to": return_to},
                            timeout=10, allow_redirects=True)
         if not loc.ok:
-            return None
+            return None, None
         page = session.get(f"{p.scheme}://{p.netloc}{return_to}", timeout=10)
         if not page.ok:
-            return None
+            return None, None
         price, cur, _, _ = parse_jsonld(page.text)
         mprice, mcur = parse_meta_price(page.text)
         if cur == "USD" and price is not None:
-            return price
+            return price, "USD"
         if mcur == "USD" and mprice is not None:
-            return mprice
+            return mprice, "USD"
+        detected_cur = cur or mcur or shopify_currency(page.text)
+        return price if price is not None else mprice, detected_cur
     except Exception:
-        return None
-    return None
+        return None, None
 
 
 def shopify_shipping(origin, variant_id):
-    """Ask the store's own cart shipping estimator for rates to SHIP_ZIP.
-    Uses a throwaway cart session; nothing is purchased or saved. Returns [(name, cost)] or []."""
     try:
         s = requests.Session()
         s.headers.update({"User-Agent": UA})
@@ -682,10 +656,6 @@ def shopify_shipping(origin, variant_id):
 
 
 def inspect_funtcg_policy(url):
-    """Read FUNTCG's linked store policy for seller-wide claims and shipping details.
-
-    These are seller statements, not independent verification or proof of dispatch origin.
-    """
     if registrable_domain(urlparse(url).netloc) != "funtcg.com":
         return {}
     policy_url = "https://funtcg.com/pages/shipping-information-ddp-delivery-tax-duty-included"
@@ -705,8 +675,6 @@ def inspect_funtcg_policy(url):
 
 
 def inspect_listing(url):
-    """Fetch the listing page (best effort) and pull out ship-from signals, price,
-    shipping cost and stock. Any failure just leaves fields empty."""
     out = {
         "us": False, "cn": False, "non_us": False, "price": None, "currency": None,
         "ship_cost": None, "ship_note": "", "ship_source": None, "ship_origin": None,
@@ -760,6 +728,9 @@ def inspect_listing(url):
         stock = bool(available)
         if selected["price"] is not None:
             price = selected["price"]
+        # Never trust a snippet's USD label on a Shopify store whose currency is explicitly HKD.
+        if domain == "funtcg.com" and shopify_currency(html) == "HKD":
+            cur = "HKD"
 
     if ship is not None:
         out["ship_cost"], out["ship_source"] = ship, "page"
@@ -794,7 +765,6 @@ def estimate_shipping(ptype):
 
 
 def expand_variants(item):
-    """Split Shopify variant options into independently priced product listings."""
     sh = item.get("shopify") or {}
     variants = sh.get("variants") or []
     if len(variants) <= 1:
@@ -810,11 +780,13 @@ def expand_variants(item):
         v["price"] = variant.get("price")
         v["currency"] = item.get("currency") or "UNKNOWN"
         if v["currency"] != "USD" and variant.get("variant_id"):
-            us_price = localized_variant_price_usd(item["url"], variant["variant_id"])
-            if us_price is not None:
+            us_price, detected_cur = localized_variant_price_usd(item["url"], variant["variant_id"])
+            if detected_cur == "USD" and us_price is not None:
                 v["price"], v["currency"] = us_price, "USD"
                 v["price_source"] = "Shopify US market price"
             else:
+                if detected_cur:
+                    v["currency"] = detected_cur
                 v["price_source"] = f"storefront currency ({v['currency']}; USD unverified)"
         v["in_stock"] = bool(variant.get("available"))
         v["shopify"] = {"origin": sh.get("origin"), "variant_id": variant.get("variant_id")}
@@ -842,7 +814,6 @@ def add_variant_to_url(url, variant_id):
 
 
 def finalize_shipping(item):
-    """Best shipping figure: store quote to SHIP_ZIP > what the page says > rough estimate."""
     sh = item.get("shopify")
     if SHIP_ZIP and sh and sh.get("variant_id"):
         rates = shopify_shipping(sh["origin"], sh["variant_id"])
@@ -869,20 +840,19 @@ def serp(query, hl, gl, page=0):
         try:
             r = requests.post("https://api.brightdata.com/request", json=body, headers=headers, timeout=90)
             if r.status_code == 429 or r.status_code >= 500:
-                raise requests.HTTPError(f"{r.status_code}")
+                raise requests.HTTPError(f"HTTP {r.status_code}")
             r.raise_for_status()
             text = (r.text or "").strip()
             if not text:
-                raise ValueError("empty SERP response body")
+                raise ValueError(f"empty SERP body (HTTP {r.status_code})")
             return json.loads(text)
-        except Exception as e:  # network, 429/5xx, empty/non-JSON body
-            last = e
-            time.sleep(3 * (attempt + 1))
+        except Exception as e:
+            last = f"{type(e).__name__}: {e}"
+            time.sleep(4 * (attempt + 1))
     raise RuntimeError(f"SERP failed for {query!r}: {last}")
 
 
 def unwrap_google(link):
-    """Real destination for a Google redirect link; None for Google-owned pages."""
     p = urlparse(link)
     if domain_label(p.netloc) in GOOGLE_LABELS:
         if p.path == "/url":
@@ -895,7 +865,6 @@ def unwrap_google(link):
 
 
 def pick_url(it):
-    """Return a merchant URL, never a Google search/shopping URL."""
     preferred = {"link", "url", "original_link", "product_link", "merchant_link",
                  "offer_link", "seller_link", "website", "product_url"}
     found = []
@@ -922,13 +891,12 @@ def debug_dump(query, data):
     keys = list(data)[:20] if isinstance(data, dict) else type(data).__name__
     print(f"[debug] query={query!r} keys={keys}")
     if isinstance(data, dict):
-        for key in ("organic", "shopping", "popular_products"):
+        for key in ("organic", "shopping"):
             for it in (data.get(key) or [])[:2]:
                 print(f"[debug] {key}: {json.dumps(it, ensure_ascii=False)[:300]}")
 
 
 def extract_results(data):
-    """Pull listings out of Bright Data's parsed Google JSON, defensively."""
     out = []
     if not isinstance(data, dict):
         return out
@@ -1116,7 +1084,7 @@ def post_discord(webhook, payload):
 
 
 def send_alerts(items):
-    for i in range(0, len(items), 5):  # Discord allows 10 embeds/msg; 5 stays readable
+    for i in range(0, len(items), 5):
         chunk = items[i:i + 5]
         post_discord(WEBHOOK, {
             "username": "Moon 13 Finder",
@@ -1155,6 +1123,8 @@ def run():
     for q in queries:
         try:
             for page in range(q.get("pages", 1)):
+                if SERP_DELAY_SEC > 0:
+                    time.sleep(SERP_DELAY_SEC)
                 data = serp(q["q"], q.get("hl", "en"), q.get("gl", "us"), page)
                 if DEBUG_SERP and page == 0:
                     debug_dump(q["q"], data)
@@ -1187,7 +1157,6 @@ def run():
         print("All searches failed", file=sys.stderr)
         return 1
 
-    # 1) snippet signals, then 2) one page fetch per candidate for price / shipping / stock
     items = list(candidates.values())
     for it in items:
         low = unicodedata.normalize("NFKC", f"{it['title']} {it['desc']}").lower()
@@ -1214,7 +1183,6 @@ def run():
                 for k in ("ship_cost", "ship_note", "ship_source"):
                     it[k] = d[k]
 
-    # Expand multi-option Shopify products into one record per variant (box/case/etc.).
     expanded_items = []
     for it in items:
         expanded_items.extend(expand_variants(it))
@@ -1240,7 +1208,7 @@ def run():
             s["ship_status"] = "unverified"
         skip_why = rejection_reason(s["url"], s["title"], s["desc"], in_stock=s.get("in_stock"))
         if skip_why:
-            reject(state, s["key"], now, skip_why, s["url"])
+            reject(state, s["key"], now, skip_why, r["url"] if False else s["url"])
             continue
         if s["trust"] >= MIN_TRUST:
             final.append(s)
@@ -1272,7 +1240,7 @@ def run():
             return 1
         for s in to_send:
             state["seen"][s["key"]] = now.isoformat()
-            if s.get("price") and s.get("currency") and s.get("ptype"):
+            if s.get("price") and s.get("currency") and s.get("currency") != "UNKNOWN" and s.get("ptype"):
                 hist = state["prices"].setdefault(f"{s['currency']}:{s['ptype']}", [])
                 hist.append(s["price"])
                 del hist[:-50]
