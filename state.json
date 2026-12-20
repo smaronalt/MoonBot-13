@@ -20,6 +20,10 @@
    "age_days": 8097,
    "checked": "2026-12-19T18:38:12.978826+00:00"
   },
+  "mylittleponycardopening.com": {
+   "age_days": 25,
+   "checked": "2026-12-20T23:02:37.337059+00:00"
+  },
   "pakracards.com": {
    "age_days": 120,
    "checked": "2026-12-20T01:22:02.484209+00:00"
@@ -72,6 +76,7 @@
    218.0,
    218.0,
    218.0,
+   218.0,
    218.0
   ],
   "USD:case": [],
@@ -83,9 +88,7 @@
   ]
  },
  "rejected": {
-  "https://boxxdesu.com/products/my-little-pony-moon-edition-vol-13-hy013-ch-mlp-pre-order?variant=68026583875890": "2026-12-19T22:51:08.674030+00:00",
   "https://collectablecartel.com.au/products/my-little-pony-moon-edition-wave-13-booster-box-chinese": "2026-12-20T21:15:47.165901+00:00",
-  "https://kurakira.app/set/hy13": "2026-12-19T22:51:08.674030+00:00",
   "https://www.ebay.com/itm/377632250548": "2026-12-20T02:01:49.591854+00:00",
   "https://www.mercari.com/us/shop/mlp-moon-13": "2026-12-20T22:03:31.027031+00:00",
   "https://www.mercari.com/us/shop/moon-13-mlp": "2026-12-20T22:03:31.027031+00:00"
@@ -93,7 +96,8 @@
  "seen": {
   "https://boxxdesu.com/products/my-little-pony-moon-edition-vol-13-hy013-ch-mlp-pre-order?variant=68026583843122": "2026-12-19T22:51:08.674030+00:00",
   "https://funtcg.com/collections/my-little-pony-trading-cards": "2026-12-19T22:51:08.674030+00:00",
-  "https://funtcg.com/products/pre-order-mlp-moon-13-kayou-my-little-pony-friendship-forever-cards-moon-edition-wave-13-moon-13-chinese-version?variant=67759980020076": "2026-12-20T22:03:31.027031+00:00",
+  "https://funtcg.com/products/pre-order-mlp-moon-13-kayou-my-little-pony-friendship-forever-cards-moon-edition-wave-13-moon-13-chinese-version?variant=67759980020076": "2026-12-20T23:02:37.337059+00:00",
+  "https://mylittleponycardopening.com/sets/moon-edition-13": "2026-12-20T23:02:37.337059+00:00",
   "https://pakracards.com/blogs/mlp-t4/mlp-t4-13-moon-series-13-collectors-guide": "2026-12-20T01:22:02.484209+00:00",
   "https://shop.com/products/15432504967532/kayou-my-little-pony-moon-edition-wave-13-moon-13-chinese-version": "2026-12-20T19:54:28.065496+00:00",
   "https://www.aliexpress.com/item/1005013451785765.html": "2026-12-19T20:22:06.517015+00:00",
