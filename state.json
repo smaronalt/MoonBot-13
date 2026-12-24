@@ -32,6 +32,10 @@
    "age_days": 120,
    "checked": "2026-12-20T01:22:02.484209+00:00"
   },
+  "pricecharting.com": {
+   "age_days": null,
+   "checked": "2026-12-24T19:59:02.780661+00:00"
+  },
   "shop.com": {
    "age_days": 11889,
    "checked": "2026-12-20T19:54:28.065496+00:00"
@@ -50,7 +54,6 @@
    19.9
   ],
   "USD:box": [
-   218.0,
    218.0,
    218.0,
    218.0,
@@ -99,7 +102,8 @@
    218.0,
    218.0,
    218.0,
-   218.0
+   218.0,
+   34.89
   ],
   "USD:case": [],
   "USD:pack": [
@@ -113,7 +117,6 @@
   "https://boxxdesu.com/products/my-little-pony-moon-edition-vol-13-hy013-ch-mlp-pre-order?variant=68026583843122": "2026-12-24T03:11:20.482785+00:00",
   "https://boxxdesu.com/products/my-little-pony-moon-edition-vol-13-hy013-ch-mlp-pre-order?variant=68026583875890": "2026-12-24T03:11:20.482785+00:00",
   "https://www.ebay.com/itm/267840158937": "2026-12-24T17:08:34.613918+00:00",
-  "https://www.ebay.com/itm/377740508871": "2026-12-23T19:18:57.837122+00:00",
   "https://www.ebay.com/itm/840204067052": "2026-12-23T23:54:28.524314+00:00",
   "https://www.mercari.com/us/shop/mlp-moon-13": "2026-12-24T04:15:17.070593+00:00"
  },
@@ -150,6 +153,7 @@
   "https://www.ebay.com/itm/377658037056": "2026-12-19T23:46:58.796079+00:00",
   "https://www.ebay.com/itm/407290177008": "2026-12-20T01:22:02.484209+00:00",
   "https://www.ebay.com/itm/407323968920": "2026-12-19T20:53:39.753262+00:00",
+  "https://www.ebay.com/itm/407323982788": "2026-12-24T19:59:02.780661+00:00",
   "https://www.ebay.com/itm/407324027154": "2026-12-19T20:22:06.517015+00:00",
   "https://www.ebay.com/itm/407339442875?_skw=mlp+chinese&itmmeta=01M6YP81VPEJHXPTZJNW88BJBZ&hash=item5ed752a2bb%3Ag%3AyNAAAeSw1vpq6ydu&itmprp=enc%3AAQALAAAA0LMoA3ATICNpdlejoNWn7Ect0KzP9DJ%2BjH1ZkWacKrYf7NDXWQFHhF0GenfJMOcgbUlVs81RtV841Poi%2FRyqqcEeX7agoIpQCyrko%2F8o%2BCiH0o1acWTxGaQ32D3o9YLqxmZ4AQtRBiQHYqPyogK5ARDV7a5y1HZb1Ae3yqpskWd1V1hO1HR0Bgp%2BkIwu%2FjvGLFL0ZkmgDlA4F6epTCFBIoOjq5eLxbgTESzBwvI5RvqZKi6Eftbd6hITD82GcX5QwXEwyirOwAiFoJWLD3UR3DU%3D%7Ctkp%3ABk9SR4CeoNa3aA": "2026-12-21T22:57:49.616830+00:00",
   "https://www.ebay.com/itm/800828451775": "2026-12-20T02:01:49.591854+00:00",
@@ -204,6 +208,7 @@
   "https://www.ebay.com/itm/960220776587": "2026-12-24T17:59:31.979129+00:00",
   "https://www.ebay.com/itm/960220777782": "2026-12-20T02:59:49.455690+00:00",
   "https://www.kyccg.com/products/pre-order-mlp-moon-13-kayou-my-little-pony-friendship-forever-cards-moon-edition-wave-13-moon-13-chinese-version?variant=67737014501539": "2026-12-24T05:16:03.440477+00:00",
-  "https://www.mercari.com/us/item/m42675458267": "2026-12-24T15:11:11.605703+00:00"
+  "https://www.mercari.com/us/item/m42675458267": "2026-12-24T15:11:11.605703+00:00",
+  "https://www.pricecharting.com/es/console/2026-kayou-my-little-pony-friendship-eternal-moon-edition-series-3?sort=model-number&view=grid": "2026-12-24T19:59:02.780661+00:00"
  }
 }
