@@ -68,8 +68,6 @@
    218.0,
    218.0,
    218.0,
-   218.0,
-   218.0,
    35.71,
    218.0,
    218.0,
@@ -105,7 +103,9 @@
    218.0,
    218.0,
    218.0,
-   218.0
+   218.0,
+   218.0,
+   9.97
   ],
   "USD:case": [],
   "USD:pack": [
@@ -124,7 +124,7 @@
  },
  "seen": {
   "https://funtcg.com/collections/my-little-pony-trading-cards": "2026-12-26T23:51:29.940605+00:00",
-  "https://funtcg.com/products/pre-order-mlp-moon-13-kayou-my-little-pony-friendship-forever-cards-moon-edition-wave-13-moon-13-chinese-version?variant=67759980020076": "2026-12-29T12:02:03.569210+00:00",
+  "https://funtcg.com/products/pre-order-mlp-moon-13-kayou-my-little-pony-friendship-forever-cards-moon-edition-wave-13-moon-13-chinese-version?variant=67759980020076": "2026-12-29T13:27:33.894260+00:00",
   "https://pakracards.com/blogs/mlp-t4/mlp-t4-13-moon-series-13-collectors-guide": "2026-12-27T11:55:51.569155+00:00",
   "https://www.aliexpress.com/item/1005013448204327.html": "2026-12-23T11:06:27.034404+00:00",
   "https://www.aliexpress.com/item/1005013481298221.html": "2026-12-25T09:08:40.670346+00:00",
@@ -147,6 +147,7 @@
   "https://www.ebay.com/itm/307293208470": "2026-12-24T07:37:13.961217+00:00",
   "https://www.ebay.com/itm/307293213465": "2026-12-24T07:37:13.961217+00:00",
   "https://www.ebay.com/itm/366765967894": "2026-12-22T21:03:27.240756+00:00",
+  "https://www.ebay.com/itm/377658037056": "2026-12-29T13:27:33.894260+00:00",
   "https://www.ebay.com/itm/377734301835": "2026-12-26T10:54:25.244426+00:00",
   "https://www.ebay.com/itm/407319202894": "2026-12-26T19:53:13.424633+00:00",
   "https://www.ebay.com/itm/407323968920": "2026-12-26T23:51:29.940605+00:00",
@@ -172,6 +173,7 @@
   "https://www.ebay.com/itm/900034381713": "2026-12-27T19:08:14.675048+00:00",
   "https://www.ebay.com/itm/900061062051": "2026-12-26T21:54:52.045498+00:00",
   "https://www.ebay.com/itm/900126286509": "2026-12-29T10:14:23.274140+00:00",
+  "https://www.ebay.com/itm/920069353919": "2026-12-29T13:27:33.894260+00:00",
   "https://www.ebay.com/itm/920142873400": "2026-12-29T11:10:49.858124+00:00",
   "https://www.ebay.com/itm/920194681494": "2026-12-24T01:30:34.533370+00:00",
   "https://www.ebay.com/itm/920194685789": "2026-12-28T07:55:05.332348+00:00",
