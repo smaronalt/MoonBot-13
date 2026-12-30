@@ -61,7 +61,6 @@
   ],
   "USD:box": [
    218.0,
-   218.0,
    32.99,
    218.0,
    218.0,
@@ -109,7 +108,8 @@
    34.9,
    218.0,
    218.0,
-   38.0
+   38.0,
+   218.0
   ],
   "USD:case": [],
   "USD:pack": [
@@ -131,7 +131,7 @@
  },
  "seen": {
   "https://funtcg.com/collections/my-little-pony-trading-cards": "2026-12-26T23:51:29.940605+00:00",
-  "https://funtcg.com/products/pre-order-mlp-moon-13-kayou-my-little-pony-friendship-forever-cards-moon-edition-wave-13-moon-13-chinese-version?variant=67759980020076": "2026-12-30T06:13:50.249563+00:00",
+  "https://funtcg.com/products/pre-order-mlp-moon-13-kayou-my-little-pony-friendship-forever-cards-moon-edition-wave-13-moon-13-chinese-version?variant=67759980020076": "2026-12-30T09:11:12.984328+00:00",
   "https://pakracards.com/blogs/mlp-t4/mlp-t4-13-moon-series-13-collectors-guide": "2026-12-27T11:55:51.569155+00:00",
   "https://www.aliexpress.com/item/1005013448204327.html": "2026-12-23T11:06:27.034404+00:00",
   "https://www.aliexpress.com/item/1005013460219317.html": "2026-12-30T03:13:03.802257+00:00",
@@ -150,8 +150,10 @@
   "https://www.ebay.com/itm/237194393782": "2026-12-26T20:55:20.459223+00:00",
   "https://www.ebay.com/itm/287686283550?chn=ps&mkevt=1&mkcid=28&google_free_listing_action=view_item": "2026-12-30T04:18:43.319270+00:00",
   "https://www.ebay.com/itm/307293159627": "2026-12-27T04:14:05.924047+00:00",
+  "https://www.ebay.com/itm/307293195159": "2026-12-30T09:11:12.984328+00:00",
   "https://www.ebay.com/itm/307293208470": "2026-12-24T07:37:13.961217+00:00",
   "https://www.ebay.com/itm/307293213465": "2026-12-24T07:37:13.961217+00:00",
+  "https://www.ebay.com/itm/307293240508": "2026-12-30T09:11:12.984328+00:00",
   "https://www.ebay.com/itm/366765967894": "2026-12-30T07:37:40.010728+00:00",
   "https://www.ebay.com/itm/377658037056": "2026-12-29T13:27:33.894260+00:00",
   "https://www.ebay.com/itm/377734301835": "2026-12-26T10:54:25.244426+00:00",
