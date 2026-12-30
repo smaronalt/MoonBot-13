@@ -60,7 +60,6 @@
    10.0
   ],
   "USD:box": [
-   32.99,
    218.0,
    218.0,
    218.0,
@@ -109,6 +108,7 @@
    218.0,
    38.0,
    218.0,
+   218.0,
    218.0
   ],
   "USD:case": [],
@@ -126,12 +126,11 @@
   "https://www.ebay.com/itm/267834870600": "2026-12-29T20:12:49.383653+00:00",
   "https://www.ebay.com/itm/366842441473": "2026-12-29T20:12:49.383653+00:00",
   "https://www.ebay.com/itm/377740508871": "2026-12-29T12:02:03.569210+00:00",
-  "https://www.mercari.com/us/shop/mlp-moon-13": "2026-12-29T10:14:23.274140+00:00",
   "https://www.mercari.com/us/shop/moon-13-mlp-cards": "2026-12-29T20:12:49.383653+00:00"
  },
  "seen": {
   "https://funtcg.com/collections/my-little-pony-trading-cards": "2026-12-26T23:51:29.940605+00:00",
-  "https://funtcg.com/products/pre-order-mlp-moon-13-kayou-my-little-pony-friendship-forever-cards-moon-edition-wave-13-moon-13-chinese-version?variant=67759980020076": "2026-12-30T10:09:24.011572+00:00",
+  "https://funtcg.com/products/pre-order-mlp-moon-13-kayou-my-little-pony-friendship-forever-cards-moon-edition-wave-13-moon-13-chinese-version?variant=67759980020076": "2026-12-30T11:04:54.204358+00:00",
   "https://pakracards.com/blogs/mlp-t4/mlp-t4-13-moon-series-13-collectors-guide": "2026-12-27T11:55:51.569155+00:00",
   "https://www.aliexpress.com/item/1005013448204327.html": "2026-12-23T11:06:27.034404+00:00",
   "https://www.aliexpress.com/item/1005013460219317.html": "2026-12-30T03:13:03.802257+00:00",
@@ -193,6 +192,7 @@
   "https://www.ebay.com/itm/920197126291": "2026-12-27T16:57:00.650810+00:00",
   "https://www.ebay.com/itm/920197126487": "2026-12-29T04:27:24.947536+00:00",
   "https://www.ebay.com/itm/920197130578": "2026-12-25T07:36:49.375805+00:00",
+  "https://www.ebay.com/itm/920197131644": "2026-12-30T11:04:54.204358+00:00",
   "https://www.ebay.com/itm/920197190642": "2026-12-26T04:08:16.141368+00:00",
   "https://www.ebay.com/itm/920197193339": "2026-12-27T13:16:21.214022+00:00",
   "https://www.ebay.com/itm/920197225834": "2026-12-27T19:08:14.675048+00:00",
