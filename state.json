@@ -32,6 +32,10 @@
    "age_days": 120,
    "checked": "2026-12-20T01:22:02.484209+00:00"
   },
+  "pakushop.com": {
+   "age_days": 1320,
+   "checked": "2026-12-30T07:37:40.010728+00:00"
+  },
   "pricecharting.com": {
    "age_days": null,
    "checked": "2026-12-24T19:59:02.780661+00:00"
@@ -56,7 +60,6 @@
    10.0
   ],
   "USD:box": [
-   218.0,
    218.0,
    218.0,
    32.99,
@@ -105,7 +108,8 @@
    218.0,
    34.9,
    218.0,
-   218.0
+   218.0,
+   38.0
   ],
   "USD:case": [],
   "USD:pack": [
@@ -148,6 +152,7 @@
   "https://www.ebay.com/itm/307293159627": "2026-12-27T04:14:05.924047+00:00",
   "https://www.ebay.com/itm/307293208470": "2026-12-24T07:37:13.961217+00:00",
   "https://www.ebay.com/itm/307293213465": "2026-12-24T07:37:13.961217+00:00",
+  "https://www.ebay.com/itm/366765967894": "2026-12-30T07:37:40.010728+00:00",
   "https://www.ebay.com/itm/377658037056": "2026-12-29T13:27:33.894260+00:00",
   "https://www.ebay.com/itm/377734301835": "2026-12-26T10:54:25.244426+00:00",
   "https://www.ebay.com/itm/407319202894": "2026-12-26T19:53:13.424633+00:00",
@@ -202,6 +207,7 @@
   "https://www.ebay.com/itm/960220776587": "2026-12-24T17:59:31.979129+00:00",
   "https://www.kyccg.com/products/pre-order-mlp-moon-13-kayou-my-little-pony-friendship-forever-cards-moon-edition-wave-13-moon-13-chinese-version?variant=67737014501539": "2026-12-26T14:55:40.613465+00:00",
   "https://www.mercari.com/us/item/m42675458267": "2026-12-24T15:11:11.605703+00:00",
+  "https://www.pakushop.com/produit/display-my-little-pony-moon-edition-serie-13": "2026-12-30T07:37:40.010728+00:00",
   "https://www.pricecharting.com/console/2026-kayou-my-little-pony-friendship-eternal-moon-edition-series-3": "2026-12-26T11:54:08.358975+00:00",
   "https://www.pricecharting.com/es/console/2026-kayou-my-little-pony-friendship-eternal-moon-edition-series-3?sort=model-number&view=grid": "2026-12-24T19:59:02.780661+00:00"
  }
